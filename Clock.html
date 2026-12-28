@@ -34,7 +34,7 @@
   </style>
 </head>
 <body>
-  <div id="clock">00:00:00.0</div>
+  <div id="clock">00:00:00</div>
 
   <script>
     function updateClock() {
@@ -42,16 +42,14 @@
       const hours = String(now.getHours()).padStart(2, '0');
       const minutes = String(now.getMinutes()).padStart(2, '0');
       const seconds = String(now.getSeconds()).padStart(2, '0');
-      const deciseconds = Math.floor(now.getMilliseconds() / 100); // فقط یک رقم
 
       document.getElementById("clock").textContent =
-        `${hours}:${minutes}:${seconds}.${deciseconds}`;
+        `${hours}:${minutes}:${seconds}`;
     }
 
     setInterval(updateClock, 100);
     updateClock();
 
-    // اندازه‌ی فونت را طوری تنظیم می‌کند که کل ساعت داخل صفحه جا شود
     function fitClock() {
       const clock = document.getElementById("clock");
       clock.style.fontSize = "100px";
@@ -79,14 +77,12 @@
       let result;
       if (landscape.matches && !isFull() && enter) result = enter.call(root);
       else if (!landscape.matches && isFull() && exit) result = exit.call(document);
-      // مرورگر ممکن است بدون لمس صفحه اجازه ندهد
       if (result) result.catch(() => {});
     }
 
     landscape.addEventListener("change", syncFullscreen);
     document.addEventListener("click", syncFullscreen);
 
-    // آیفون تنظیم viewport را نادیده می‌گیرد، پس زوم را اینجا هم می‌بندیم
     ["gesturestart", "gesturechange", "dblclick"].forEach((type) =>
       document.addEventListener(type, (e) => e.preventDefault(), { passive: false })
     );

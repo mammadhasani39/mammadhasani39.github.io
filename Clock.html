@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Clock</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: black;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      height: 100vh;
+      height: 100dvh;
+    }
+    #clock {
+      color: #00ff00;
+      font-family: "Courier New", monospace;
+      font-size: 14vw;
+      white-space: nowrap;
+      direction: ltr;
+      line-height: 1;
+      text-align: center;
+      width: max-content;
+    }
+  </style>
+</head>
+<body>
+  <div id="clock">00:00:00.0</div>
+
+  <script>
+    function updateClock() {
+      const now = new Date();
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+      const deciseconds = Math.floor(now.getMilliseconds() / 100); // فقط یک رقم
+
+      document.getElementById("clock").textContent =
+        `${hours}:${minutes}:${seconds}.${deciseconds}`;
+    }
+
+    setInterval(updateClock, 100);
+    updateClock();
+
+    // اندازه‌ی فونت را طوری تنظیم می‌کند که کل ساعت داخل صفحه جا شود
+    function fitClock() {
+      const clock = document.getElementById("clock");
+      clock.style.fontSize = "100px";
+      const box = clock.getBoundingClientRect();
+      const size = 100 * Math.min(
+        document.body.clientWidth * 0.9 / box.width,
+        document.body.clientHeight * 0.8 / box.height
+      );
+      clock.style.fontSize = size + "px";
+    }
+
+    window.addEventListener("resize", fitClock);
+    fitClock();
+
+    const landscape = window.matchMedia("(orientation: landscape)");
+    const root = document.documentElement;
+
+    function isFull() {
+      return document.fullscreenElement || document.webkitFullscreenElement;
+    }
+
+    function syncFullscreen() {
+      const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      let result;
+      if (landscape.matches && !isFull() && enter) result = enter.call(root);
+      else if (!landscape.matches && isFull() && exit) result = exit.call(document);
+      // مرورگر ممکن است بدون لمس صفحه اجازه ندهد
+      if (result) result.catch(() => {});
+    }
+
+    landscape.addEventListener("change", syncFullscreen);
+    document.addEventListener("click", syncFullscreen);
+
+    // آیفون تنظیم viewport را نادیده می‌گیرد، پس زوم را اینجا هم می‌بندیم
+    ["gesturestart", "gesturechange", "dblclick"].forEach((type) =>
+      document.addEventListener(type, (e) => e.preventDefault(), { passive: false })
+    );
+  </script>
+</body>
+</html>

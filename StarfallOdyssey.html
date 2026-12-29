@@ -175,9 +175,9 @@ $('play').onclick = () => {
 
   if (isPhone) later(startGame, 5200);
   else {
-    later(() => document.body.style.cursor = 'wait', 5500); // hang
-    later(() => show('none'), 10000); // black screen
-    later(crash, 14000); // blue screen
+    later(() => document.body.style.cursor = 'wait', 5500);
+    later(() => show('none'), 10000);
+    later(crash, 14000);
   }
 };
 

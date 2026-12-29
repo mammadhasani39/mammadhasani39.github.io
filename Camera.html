@@ -275,13 +275,11 @@ if(++pending>3)await job;
 }
 
 let pending=0,saving=Promise.resolve();
-// show the new shot in the gallery circle right away
 function preview(c){
 const t=document.createElement('canvas'),n=Math.min(c.width,c.height);t.width=t.height=160;
 t.getContext('2d').drawImage(c,(c.width-n)/2,(c.height-n)/2,n,n,0,0,160,160);
 $('thumb').style.backgroundImage=`url(${t.toDataURL('image/jpeg',.7)})`;
 }
-// encode and store without blocking the shutter, keeping the order of shots
 function save(c,date){
 const blob=new Promise(r=>c.toBlob(r,cfg.format,cfg.quality));
 return saving=saving.then(async()=>{const b=await blob;if(b)await add(b,date);else say('Capture failed. Try again.')}).catch(()=>say('Could not save the photo.')).finally(()=>pending--);
@@ -417,7 +415,6 @@ const full=$('full'),fingers=new Map();
 let zs=1,zx=0,zy=0,origin,moved=false,multi=false,lastTap={t:0,x:0,y:0};
 const shownImg=()=>slides.get(items[index]?.id)?.el.querySelector('img');
 let downAt=0;
-// displayed photo size at 1x, and the maximum zoom
 function fit(){
 const i=shownImg(),W=full.clientWidth,H=full.clientHeight,nw=i.naturalWidth||W,nh=i.naturalHeight||H,k=Math.min(W/nw,H/nh);
 return {W,H,w:nw*k,h:nh*k,max:Math.min(12,Math.max(5,2/(k*devicePixelRatio)))};
@@ -432,9 +429,7 @@ i.style.transition=smooth?'transform .22s ease-out':'none';
 i.style.transform=`translate3d(${zx}px,${zy}px,0) scale(${zs})`;
 }
 function resetZoom(){zs=1;zx=zy=0;fingers.clear()}
-// position relative to the centre of the viewer
 const at=e=>{const r=full.getBoundingClientRect();return{x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2}};
-// zoom while keeping the point under the fingers in place
 function zoomAt(p,n){
 n=Math.min(fit().max,Math.max(1,n));
 zx=p.x-(p.x-zx)*n/zs;zy=p.y-(p.y-zy)*n/zs;zs=n;
@@ -488,14 +483,12 @@ zoomAt(at(e),zs*Math.exp(-e.deltaY*.002));paint();
 addEventListener('resize',()=>paint());
 $('thumb').onclick=async()=>{$('gallery').classList.add('on');openLayer(()=>{$('gallery').classList.remove('on');refresh()});await saving;refresh()};
 
-// back button: every open screen adds one history entry
 const layers=[];let leaving=false;
 function openLayer(close){layers.push(close);history.pushState({cam:layers.length},'')}
 function goBack(){if(leaving||!layers.length)return;leaving=true;history.back()}
 addEventListener('popstate',e=>{leaving=false;const n=e.state?.cam||0;while(layers.length>n)layers.pop()()});
 if(history.state?.cam)history.go(-history.state.cam);
 
-// multi selection
 const sel=new Set(),list=$('list');
 let selecting=false,held=false,press,drag,timer,scroller,last;
 function mark(){
@@ -512,7 +505,6 @@ openLayer(()=>{selecting=false;sel.clear();endDrag();mark()});
 }
 function toggle(i){const id=items[i].id;sel.has(id)?sel.delete(id):sel.add(id);mark()}
 const tile=(x,y)=>{const b=document.elementFromPoint(x,y)?.closest('#list button');return b?+b.dataset.i:null};
-// everything between the first tile and the current one follows the first tile
 function extend(i){
 if(i===null||!drag)return;
 sel.clear();drag.base.forEach(id=>sel.add(id));
@@ -543,7 +535,6 @@ if(drag)return extend(tile(e.clientX,e.clientY));
 const dx=Math.abs(e.clientX-press.x),dy=Math.abs(e.clientY-press.y);
 if(Math.hypot(dx,dy)<10)return;
 clearTimeout(timer);
-// while selecting, a sideways swipe selects without holding
 if(selecting&&dx>dy)beginDrag(press.i);else press=null;
 });
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);

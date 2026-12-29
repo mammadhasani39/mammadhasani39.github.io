@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Speed Test</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;min-height:100dvh;background:#000;color:#d8ffe4;font-family:Vazirmatn,Tahoma,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
+canvas{position:fixed;inset:0;width:100%;height:100%;opacity:.55}
+main{position:relative;width:100%;max-width:380px;padding:28px 22px;border-radius:36px;text-align:center;background:linear-gradient(145deg,rgba(255,255,255,.12),rgba(0,255,100,.04) 45%,rgba(255,255,255,.06));backdrop-filter:blur(14px) saturate(180%);-webkit-backdrop-filter:blur(14px) saturate(180%);border:1px solid rgba(160,255,190,.28);box-shadow:inset 0 1px 1px rgba(255,255,255,.45),inset 0 -12px 30px rgba(0,255,100,.08),0 20px 60px rgba(0,0,0,.6)}
+.gauge{position:relative;direction:ltr}
+svg{width:100%;display:block}
+path{fill:none;stroke-width:14;stroke-linecap:round}
+.track{stroke:rgba(255,255,255,.1)}
+#arc{stroke:#00ff66;stroke-dasharray:100;stroke-dashoffset:100;opacity:0;transition:stroke-dashoffset .25s,opacity .25s;filter:drop-shadow(0 0 7px #00ff66)}
+.value{position:absolute;inset:34% 0 auto;font-family:ui-monospace,monospace}
+#now{font-size:3.4rem;font-weight:700;text-shadow:0 0 18px #00ff66}
+.value small{display:block;opacity:.65}
+#status{min-height:1.6em;margin:2px 0 18px;opacity:.8}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.box{padding:14px 8px;border-radius:22px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 1px rgba(255,255,255,.3);transition:border-color .3s}
+.box.active{border-color:#00ff66}
+.box b{display:block;font:700 1.7rem ui-monospace,monospace;color:#00ff66;margin:4px 0}
+.box small{opacity:.55}
+button{width:100%;padding:16px;border-radius:40px;border:1px solid rgba(160,255,190,.5);background:linear-gradient(180deg,rgba(0,255,100,.3),rgba(0,255,100,.1));box-shadow:inset 0 1px 2px rgba(255,255,255,.5),0 0 24px rgba(0,255,100,.25);color:#fff;font:700 1.15rem inherit;font-family:inherit;cursor:pointer;transition:transform .15s}
+button:active{transform:scale(.96)}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+button:disabled{opacity:.5;cursor:default}
+</style>
+</head>
+<body>
+<canvas id="rain"></canvas>
+<main>
+<div class="gauge">
+<svg viewBox="0 0 200 165" aria-hidden="true">
+<path class="track" pathLength="100" d="M36 150A85 85 0 1 1 164 150"/>
+<path id="arc" pathLength="100" d="M36 150A85 85 0 1 1 164 150"/>
+</svg>
+<div class="value"><div id="now">0</div><small>Mbps</small></div>
+</div>
+<p id="status" aria-live="polite">آماده</p>
+<div class="results">
+<div class="box" id="downBox">دانلود<b id="down">—</b><small>Mbps</small></div>
+<div class="box" id="upBox">آپلود<b id="up">—</b><small>Mbps</small></div>
+</div>
+<button id="start">شروع تست</button>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const base="https://speed.cloudflare.com/";
+const format=v=>v>=100?v.toFixed(0):v.toFixed(1);
+
+function gauge(v){
+  const p=Math.min(Math.log10(1+v)/Math.log10(1001),1);
+  $("now").textContent=v?format(v):"0";
+  $("arc").style.strokeDashoffset=100-p*100;
+  $("arc").style.opacity=v?1:0;
+}
+
+async function download(signal,add){
+  while(!signal.aborted){
+    const res=await fetch(base+"__down?bytes=25000000&r="+Math.random(),{cache:"no-store",signal});
+    if(!res.ok)throw new Error();
+    const reader=res.body.getReader();
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      add(value.length);
+    }
+  }
+}
+
+async function upload(signal,add){
+  let size=131072;
+  while(!signal.aborted){
+    const begin=performance.now();
+    const res=await fetch(base+"__up?r="+Math.random(),{method:"POST",body:"0".repeat(size),signal});
+    if(!res.ok)throw new Error();
+    await res.text();
+    add(size);
+    const time=performance.now()-begin;
+    if(time<600&&size<4194304)size*=2;
+    else if(time>2500&&size>32768)size/=2;
+  }
+}
+
+async function measure(worker){
+  const control=new AbortController();
+  const start=performance.now();
+  let total=0,last=start,mark=null,speed=0,failed=0;
+  const add=n=>{total+=n;last=performance.now()};
+  const jobs=Array.from({length:4},()=>worker(control.signal,add).catch(()=>{if(!control.signal.aborted)failed++}));
+  await new Promise(resolve=>{
+    const timer=setInterval(()=>{
+      const elapsed=performance.now()-start;
+      if(!mark&&elapsed>2000&&total)mark={total,time:last};
+      const from=mark&&last>mark.time?mark:{total:0,time:start};
+      if(last>from.time)speed=(total-from.total)*8/(last-from.time)/1000;
+      gauge(speed);
+      if(elapsed>10000||failed===4){clearInterval(timer);resolve()}
+    },200);
+  });
+  control.abort();
+  await Promise.all(jobs);
+  if(!total)throw new Error();
+  return speed;
+}
+
+$("start").onclick=async()=>{
+  $("start").disabled=true;
+  $("down").textContent=$("up").textContent="—";
+  try{
+    for(const [key,worker,label] of [["down",download,"در حال تست دانلود…"],["up",upload,"در حال تست آپلود…"]]){
+      $("status").textContent=label;
+      $(key+"Box").classList.add("active");
+      gauge(0);
+      $(key).textContent=format(await measure(worker));
+      $(key+"Box").classList.remove("active");
+    }
+    $("status").textContent="تست تمام شد";
+    $("start").textContent="تست دوباره";
+  }catch(e){
+    $("status").textContent="اتصال برقرار نشد. اینترنت یا VPN را بررسی کن.";
+    $("downBox").classList.remove("active");
+    $("upBox").classList.remove("active");
+    $("start").textContent="تلاش دوباره";
+  }
+  gauge(0);
+  $("start").disabled=false;
+};
+
+const canvas=$("rain"),ctx=canvas.getContext("2d");
+const chars="アイウエオカキクケコサシスセソ0123456789";
+let drops=[];
+function resize(){
+  canvas.width=innerWidth;
+  canvas.height=innerHeight;
+  drops=Array.from({length:Math.ceil(innerWidth/16)},()=>Math.random()*innerHeight/16);
+}
+function rain(){
+  ctx.fillStyle="rgba(0,0,0,.08)";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle="#00ff66";
+  ctx.font="15px monospace";
+  drops.forEach((y,i)=>{
+    ctx.fillText(chars[Math.random()*chars.length|0],i*16,y*16);
+    drops[i]=y*16>canvas.height&&Math.random()>.975?0:y+1;
+  });
+}
+addEventListener("resize",resize);
+resize();
+if(!matchMedia("(prefers-reduced-motion: reduce)").matches)setInterval(rain,55);
+</script>
+</body>
+</html>

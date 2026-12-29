@@ -56,6 +56,12 @@ main{flex:1;min-height:0;position:relative;display:grid;place-items:center}
 #pro{position:absolute;top:0;left:0;right:0;max-height:45%;overflow:auto;background:#000b;color:#fff;padding:4px 14px}
 #pro label{display:grid;grid-template-columns:110px 1fr 52px;gap:6px;font-size:12px;padding:5px 0}
 #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:3px;align-content:start;padding:3px}
+#list{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:contain}
+#list img,#list video{pointer-events:none;transition:transform .12s}
+#list button.sel img,#list button.sel video{transform:scale(.84);border-radius:10px}
+#list.selecting button::after{content:"";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:#0005}
+#list.selecting button.sel::after{content:"✓";background:var(--acc);color:#000;font:700 14px/18px system-ui;text-align:center}
+#selbar[hidden],#all[hidden]{display:none}
 #list button{aspect-ratio:1;position:relative;overflow:hidden;background:var(--card)}
 #list img,#list video{width:100%;height:100%;object-fit:cover}
 #list span{position:absolute;bottom:4px;left:6px;color:#fff}
@@ -99,8 +105,9 @@ main{flex:1;min-height:0;position:relative;display:grid;place-items:center}
 </section>
 <section class="panel" id="gallery">
 <div class="row"><h2 id="total"></h2><button class="ic close" aria-label="Close">✕</button></div>
-<div class="row"><select id="filter"><option value="">All media</option><option value="image">Photos</option><option value="video">Videos</option></select><select id="sort"><option value="-1">Newest</option><option value="1">Oldest</option></select></div>
+<div class="row"><select id="filter"><option value="">All media</option><option value="image">Photos</option><option value="video">Videos</option></select><select id="sort"><option value="-1">Newest</option><option value="1">Oldest</option></select><button id="all" hidden>Select all</button></div>
 <div class="body" id="list"></div>
+<div class="row" id="selbar" hidden><button class="ic" id="sShare">Share</button><button class="ic" id="sSave">Save</button><button class="ic" id="sDel">Delete</button></div>
 </section>
 <section class="panel" id="viewer">
 <div class="row"><button class="ic" id="prev" aria-label="Previous">‹</button><small id="meta"></small><button class="ic" id="next" aria-label="Next">›</button></div>
@@ -357,20 +364,22 @@ $('list').replaceChildren(...($('gallery').classList.contains('on')?items:[]).ma
 const b=document.createElement('button'),u=URL.createObjectURL(m.blob);urls.push(u);
 b.append(media(m,u,false));
 if(isVideo(m)){const s=document.createElement('span');s.textContent='▶';b.append(s)}
-b.onclick=()=>view(i);return b;
+b.dataset.i=i;b.onclick=()=>{if(held)return;selecting?toggle(i):view(i)};return b;
 }));
+sel.forEach(id=>{if(!items.some(m=>m.id===id))sel.delete(id)});
+mark();
 }
 const slides=new Map();
 const place=(s,dx,smooth)=>{s.el.style.transition=smooth?'transform .32s cubic-bezier(.22,.8,.3,1)':'none';s.el.style.transform=`translate3d(calc(${s.o*100}% + ${s.o*16+dx}px),0,0)`};
 const slideTo=(dx,smooth)=>slides.forEach(s=>place(s,dx,smooth));
 const drop=(s,id)=>{URL.revokeObjectURL(s.url);s.el.remove();slides.delete(id)};
 function view(i){
-if(!items.length)return closeViewer();
+if(!items.length){if($('viewer').classList.contains('on'))goBack();return}
 const old=shownImg();if(old){old.style.transition='transform .22s';old.style.transform=''}
 index=Math.max(0,Math.min(items.length-1,i));
 const near=new Map([-1,0,1].filter(o=>items[index+o]).map(o=>[items[index+o].id,o]));
 slides.forEach((s,id)=>{if(!near.has(id))drop(s,id)});
-$('viewer').classList.add('on');
+if(!$('viewer').classList.contains('on')){$('viewer').classList.add('on');openLayer(closeViewer)}
 near.forEach((o,id)=>{
 let s=slides.get(id);
 if(s){s.o=o;place(s,0,true);if(o)s.el.querySelector('video')?.pause();return}
@@ -398,7 +407,7 @@ $('del').onclick=async()=>{
 if(!confirm('Delete this item?'))return;
 try{await tx('readwrite',s=>s.delete(items[index].id));await refresh();view(Math.min(index,items.length-1))}catch{alert('Could not delete this item.')}
 };
-$('back').onclick=closeViewer;
+$('back').onclick=()=>goBack();
 $('prev').onclick=()=>view(index-1);
 $('next').onclick=()=>view(index+1);
 const full=$('full'),fingers=new Map();
@@ -474,10 +483,85 @@ if(!shownImg())return;e.preventDefault();
 zoomAt(at(e),zs*Math.exp(-e.deltaY*.002));paint();
 },{passive:false});
 addEventListener('resize',()=>paint());
-$('thumb').onclick=async()=>{$('gallery').classList.add('on');await saving;refresh()};
+$('thumb').onclick=async()=>{$('gallery').classList.add('on');openLayer(()=>{$('gallery').classList.remove('on');refresh()});await saving;refresh()};
+
+// back button: every open screen adds one history entry
+const layers=[];let leaving=false;
+function openLayer(close){layers.push(close);history.pushState({cam:layers.length},'')}
+function goBack(){if(leaving||!layers.length)return;leaving=true;history.back()}
+addEventListener('popstate',e=>{leaving=false;const n=e.state?.cam||0;while(layers.length>n)layers.pop()()});
+if(history.state?.cam)history.go(-history.state.cam);
+
+// multi selection
+const sel=new Set(),list=$('list');
+let selecting=false,held=false,press,drag,timer,scroller,last;
+function mark(){
+[...list.children].forEach((b,i)=>b.classList.toggle('sel',sel.has(items[i]?.id)));
+list.classList.toggle('selecting',selecting);
+$('selbar').hidden=$('all').hidden=!selecting;
+$('filter').disabled=$('sort').disabled=selecting;
+$('total').textContent=selecting?`${sel.size} selected`:`Gallery (${items.length})`;
+['sShare','sSave','sDel'].forEach(i=>$(i).disabled=!sel.size);
+}
+function startSelecting(){
+if(selecting)return;selecting=true;
+openLayer(()=>{selecting=false;sel.clear();endDrag();mark()});
+}
+function toggle(i){const id=items[i].id;sel.has(id)?sel.delete(id):sel.add(id);mark()}
+const tile=(x,y)=>{const b=document.elementFromPoint(x,y)?.closest('#list button');return b?+b.dataset.i:null};
+// everything between the first tile and the current one follows the first tile
+function extend(i){
+if(i===null||!drag)return;
+sel.clear();drag.base.forEach(id=>sel.add(id));
+for(let k=Math.min(i,drag.from);k<=Math.max(i,drag.from);k++)drag.add?sel.add(items[k].id):sel.delete(items[k].id);
+mark();
+}
+function beginDrag(i){
+startSelecting();held=true;
+drag={from:i,add:!sel.has(items[i].id),base:new Set(sel)};
+extend(i);navigator.vibrate?.(20);
+const scroll=()=>{
+const r=list.getBoundingClientRect(),up=r.top+70-last.y,down=last.y-(r.bottom-70),v=up>0?-Math.min(up,70)/4:down>0?Math.min(down,70)/4:0;
+if(v){list.scrollTop+=v;extend(tile(last.x,Math.min(r.bottom-5,Math.max(r.top+5,last.y))))}
+scroller=requestAnimationFrame(scroll);
+};scroll();
+}
+function endDrag(){clearTimeout(timer);cancelAnimationFrame(scroller);press=drag=null}
+list.onpointerdown=e=>{
+endDrag();held=false;
+const i=tile(e.clientX,e.clientY);if(i===null||!e.isPrimary)return;
+press={x:e.clientX,y:e.clientY,i};last={x:e.clientX,y:e.clientY};
+timer=setTimeout(()=>beginDrag(i),380);
+};
+addEventListener('pointermove',e=>{
+if(!press||!e.isPrimary)return;
+last={x:e.clientX,y:e.clientY};
+if(drag)return extend(tile(e.clientX,e.clientY));
+const dx=Math.abs(e.clientX-press.x),dy=Math.abs(e.clientY-press.y);
+if(Math.hypot(dx,dy)<10)return;
+clearTimeout(timer);
+// while selecting, a sideways swipe selects without holding
+if(selecting&&dx>dy)beginDrag(press.i);else press=null;
+});
+addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
+list.addEventListener('touchmove',e=>{if(drag)e.preventDefault()},{passive:false});
+list.oncontextmenu=e=>e.preventDefault();
+$('all').onclick=()=>{const all=sel.size===items.length;sel.clear();if(!all)items.forEach(m=>sel.add(m.id));mark()};
+const picked=()=>items.filter(m=>sel.has(m.id));
+$('sDel').onclick=async()=>{
+const ids=[...sel];
+if(!confirm(`Delete ${ids.length} item(s)?`))return;
+try{for(const id of ids)await tx('readwrite',s=>s.delete(id))}catch{alert('Could not delete all items.')}
+goBack();await refresh();
+};
+$('sSave').onclick=async()=>{for(const m of picked()){download(m);await wait(300)}goBack()};
+$('sShare').onclick=async()=>{
+const files=picked().map(m=>new File([m.blob],name(m),{type:m.blob.type.split(';')[0]}));
+if(!navigator.canShare?.({files}))return alert('Sharing is not supported here. Use Save instead.');
+try{await navigator.share({files});goBack()}catch(e){if(e.name!=='AbortError')alert('Sharing failed.')}
+};
 $('filter').onchange=$('sort').onchange=refresh;
-const closeAll=()=>{closeViewer();document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));refresh()};
-document.querySelectorAll('.close').forEach(b=>b.onclick=closeAll);
+document.querySelectorAll('.close').forEach(b=>b.onclick=()=>goBack());
 
 async function settings(){
 const f=$('form');f.textContent='';
@@ -511,7 +595,7 @@ b.onclick=()=>{cfg={...defaults};facing=cfg.facing;zoom=1;store();apply();settin
 f.append(b);
 }
 function apply(){document.documentElement.classList.toggle('light',cfg.light);ui();layout();showInfo()}
-$('setBtn').onclick=()=>{$('settings').classList.add('on');settings()};
+$('setBtn').onclick=()=>{$('settings').classList.add('on');openLayer(()=>$('settings').classList.remove('on'));settings()};
 
 $('shutter').onclick=shoot;
 $('flip').onclick=flip;
@@ -541,7 +625,7 @@ if(dist)setZoom(zoom*d/dist);dist=d;
 stage.onpointerup=stage.onpointercancel=stage.onpointerleave=e=>{points.delete(e.pointerId);dist=0};
 
 addEventListener('keydown',e=>{
-if(e.key==='Escape')return closeAll();
+if(e.key==='Escape')return goBack();
 if(e.target.matches('input,select')||e.ctrlKey||e.metaKey||document.querySelector('.panel.on'))return;
 const k=e.key.toLowerCase();
 if(k===' '){e.preventDefault();if(!e.repeat)shoot()}

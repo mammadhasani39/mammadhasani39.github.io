@@ -57,7 +57,7 @@ const $=id=>document.getElementById(id);
 const base="https://speed.cloudflare.com/";
 const format=v=>v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2);
 
-const marks=[0,1,2,3,4,5,10,20,50,100];
+const marks=[0,1,2,3,5,10,15,30,50];
 marks.forEach((m,i)=>{
   const a=(i/(marks.length-1)*262.3-131.15)*Math.PI/180;
   const t=document.createElementNS("http://www.w3.org/2000/svg","text");
@@ -68,7 +68,7 @@ marks.forEach((m,i)=>{
 });
 
 function gauge(v){
-  const c=Math.min(v,100);
+  const c=Math.min(v,50);
   const i=Math.max(marks.findIndex(m=>m>=c),1);
   const p=(i-1+(c-marks[i-1])/(marks[i]-marks[i-1]))/(marks.length-1);
   $("now").textContent=v?format(v):"0";

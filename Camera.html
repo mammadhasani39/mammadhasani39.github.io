@@ -59,9 +59,10 @@ main{flex:1;min-height:0;position:relative;display:grid;place-items:center}
 #list button{aspect-ratio:1;position:relative;overflow:hidden;background:var(--card)}
 #list img,#list video{width:100%;height:100%;object-fit:cover}
 #list span{position:absolute;bottom:4px;left:6px;color:#fff}
-#full{flex:1;min-height:0;min-width:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;overflow:hidden;touch-action:none}
-#full img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
-#full video{max-width:100%;max-height:100%;min-height:0}
+#full{flex:1;min-height:0;min-width:0;position:relative;overflow:hidden;touch-action:none}
+.slide{position:absolute;inset:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;will-change:transform}
+.slide img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+.slide video{max-width:100%;max-height:100%;min-height:0}
 @media(orientation:landscape) and (max-height:600px){#app{display:grid;grid-template:auto 1fr/1fr 190px}main{grid-area:1/1/3/2}header{grid-area:1/2;padding:4px}#dock{grid-area:2/2;display:flex;flex-direction:column;justify-content:center;min-height:0}#modes{flex-direction:column;overflow:auto;min-height:0}}
 </style>
 </head>
@@ -212,7 +213,7 @@ const g=c.getContext('2d'),vw=video.videoWidth,vh=video.videoHeight,r=c.width/c.
 let w=vw,h=vw/r;if(h>vh){h=vh;w=h*r}w/=soft;h/=soft;
 g.save();
 if(mirrored()){g.translate(c.width,0);g.scale(-1,1)}
-if(canFilter)g.filter=filter()+extra;
+if(canFilter&&(extra||Object.values(adj).some(v=>v!==100)))g.filter=filter()+extra;
 g.drawImage(video,(vw-w)/2,(vh-h)/2,w,h,0,0,c.width,c.height);
 g.restore();
 }
@@ -258,9 +259,22 @@ if(canFilter){draw(t);t.getContext('2d').drawImage(c,0,0);g.filter='brightness(1
 }else if(mode==='portrait')portrait(c);
 else draw(c);
 click();$('flash').classList.remove('go');void $('flash').offsetWidth;$('flash').classList.add('go');
-const blob=await new Promise(r=>c.toBlob(r,cfg.format,cfg.quality));
-if(!blob)throw Error();
-await add(blob);
+preview(c);
+const job=save(c,Date.now());
+if(++pending>3)await job;
+}
+
+let pending=0,saving=Promise.resolve();
+// show the new shot in the gallery circle right away
+function preview(c){
+const t=document.createElement('canvas'),n=Math.min(c.width,c.height);t.width=t.height=160;
+t.getContext('2d').drawImage(c,(c.width-n)/2,(c.height-n)/2,n,n,0,0,160,160);
+$('thumb').style.backgroundImage=`url(${t.toDataURL('image/jpeg',.7)})`;
+}
+// encode and store without blocking the shutter, keeping the order of shots
+function save(c,date){
+const blob=new Promise(r=>c.toBlob(r,cfg.format,cfg.quality));
+return saving=saving.then(async()=>{const b=await blob;if(b)await add(b,date);else say('Capture failed. Try again.')}).catch(()=>say('Could not save the photo.')).finally(()=>pending--);
 }
 
 async function record(){
@@ -317,9 +331,9 @@ cfg.device='';start();
 const openDb=new Promise((ok,no)=>{const q=indexedDB.open('camera',1);q.onupgradeneeded=()=>q.result.createObjectStore('m',{keyPath:'id',autoIncrement:true});q.onsuccess=()=>ok(db=q.result);q.onerror=no}).catch(()=>say('Gallery storage is unavailable.'));
 const tx=(how,fn)=>new Promise((ok,no)=>{const t=db.transaction('m',how),q=fn(t.objectStore('m'));t.oncomplete=()=>ok(q.result);t.onabort=t.onerror=()=>no(t.error)});
 
-async function add(blob){
-try{await openDb;await tx('readwrite',s=>s.add({blob,date:Date.now()}));await refresh()}
-catch(e){say(e?.name==='QuotaExceededError'?'Storage is full. Delete some media.':'Could not save to the gallery.');download({blob,date:Date.now()})}
+async function add(blob,date=Date.now()){
+try{await openDb;await tx('readwrite',s=>s.add({blob,date}));if(mode==='video'||$('gallery').classList.contains('on'))await refresh()}
+catch(e){say(e?.name==='QuotaExceededError'?'Storage is full. Delete some media.':'Could not save to the gallery.');download({blob,date})}
 }
 const isVideo=m=>m.blob.type.startsWith('video');
 const name=m=>`camera-${m.date}.${m.blob.type.split('/')[1].split(';')[0].replace('jpeg','jpg')}`;
@@ -346,19 +360,30 @@ if(isVideo(m)){const s=document.createElement('span');s.textContent='▶';b.appe
 b.onclick=()=>view(i);return b;
 }));
 }
+const slides=new Map();
+const place=(s,dx,smooth)=>{s.el.style.transition=smooth?'transform .32s cubic-bezier(.22,.8,.3,1)':'none';s.el.style.transform=`translate3d(calc(${s.o*100}% + ${s.o*16+dx}px),0,0)`};
+const slideTo=(dx,smooth)=>slides.forEach(s=>place(s,dx,smooth));
+const drop=(s,id)=>{URL.revokeObjectURL(s.url);s.el.remove();slides.delete(id)};
 function view(i){
 if(!items.length)return closeViewer();
-index=(i+items.length)%items.length;
-const m=items[index];
-URL.revokeObjectURL(viewUrl);viewUrl=URL.createObjectURL(m.blob);
-const e=media(m,viewUrl,true);
-e.draggable=false;
-resetZoom();
-$('full').replaceChildren(e);
-$('meta').textContent=`${new Date(m.date).toLocaleString()}, ${(m.blob.size/1048576).toFixed(2)} MB`;
+const old=shownImg();if(old){old.style.transition='transform .22s';old.style.transform=''}
+index=Math.max(0,Math.min(items.length-1,i));
+const near=new Map([-1,0,1].filter(o=>items[index+o]).map(o=>[items[index+o].id,o]));
+slides.forEach((s,id)=>{if(!near.has(id))drop(s,id)});
 $('viewer').classList.add('on');
+near.forEach((o,id)=>{
+let s=slides.get(id);
+if(s){s.o=o;place(s,0,true);if(o)s.el.querySelector('video')?.pause();return}
+const m=items[index+o],url=URL.createObjectURL(m.blob),el=document.createElement('div'),e=media(m,url,true);
+el.className='slide';e.draggable=false;el.append(e);
+s={el,url,o};slides.set(id,s);place(s,0);$('full').append(el);
+});
+resetZoom();
+const m=items[index];
+$('meta').textContent=`${new Date(m.date).toLocaleString()}, ${(m.blob.size/1048576).toFixed(2)} MB`;
+$('prev').disabled=index===0;$('next').disabled=index===items.length-1;
 }
-function closeViewer(){$('viewer').classList.remove('on');$('full').replaceChildren();URL.revokeObjectURL(viewUrl)}
+function closeViewer(){$('viewer').classList.remove('on');slides.forEach(drop)}
 function download(m){
 const a=document.createElement('a');a.href=URL.createObjectURL(m.blob);a.download=name(m);a.click();
 setTimeout(()=>URL.revokeObjectURL(a.href),5000);
@@ -378,7 +403,8 @@ $('prev').onclick=()=>view(index-1);
 $('next').onclick=()=>view(index+1);
 const full=$('full'),fingers=new Map();
 let zs=1,zx=0,zy=0,origin,moved=false,multi=false,lastTap={t:0,x:0,y:0};
-const shownImg=()=>full.querySelector('img');
+const shownImg=()=>slides.get(items[index]?.id)?.el.querySelector('img');
+let downAt=0;
 // displayed photo size at 1x, and the maximum zoom
 function fit(){
 const i=shownImg(),W=full.clientWidth,H=full.clientHeight,nw=i.naturalWidth||W,nh=i.naturalHeight||H,k=Math.min(W/nw,H/nh);
@@ -402,7 +428,7 @@ n=Math.min(fit().max,Math.max(1,n));
 zx=p.x-(p.x-zx)*n/zs;zy=p.y-(p.y-zy)*n/zs;zs=n;
 }
 full.onpointerdown=e=>{
-if(!fingers.size){origin=at(e);moved=multi=false}else multi=true;
+if(!fingers.size){origin=at(e);moved=multi=false;downAt=Date.now()}else{multi=true;slideTo(0,true)}
 fingers.set(e.pointerId,at(e));
 if(shownImg())full.setPointerCapture(e.pointerId);
 };
@@ -411,6 +437,11 @@ if(!fingers.has(e.pointerId))return;
 const old=[...fingers.values()],prev=fingers.get(e.pointerId),p=at(e);
 fingers.set(e.pointerId,p);
 if(Math.hypot(p.x-origin.x,p.y-origin.y)>8)moved=true;
+if(fingers.size===1&&!multi&&zs<1.02){
+const dx=p.x-origin.x,end=(dx>0&&index===0)||(dx<0&&index===items.length-1);
+if(moved)slideTo(end?dx/3:dx);
+return;
+}
 if(!shownImg())return;
 if(fingers.size===1){zx+=p.x-prev.x;zy+=p.y-prev.y}
 else{
@@ -422,10 +453,13 @@ paint();
 };
 full.onpointerup=full.onpointercancel=e=>{
 if(!fingers.delete(e.pointerId)||fingers.size)return;
-if(e.type==='pointercancel'||multi)return;
+if(e.type==='pointercancel'||multi)return slideTo(0,true);
 const p=at(e),dx=p.x-origin.x,dy=p.y-origin.y;
 if(moved){
-if(zs<1.02&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy))view(index+(dx<0?1:-1));
+if(zs<1.02){
+const go=Math.abs(dx)>Math.abs(dy)&&(Math.abs(dx)>full.clientWidth*.25||(Math.abs(dx)>30&&Date.now()-downAt<250));
+if(go)view(index+(dx<0?1:-1));else slideTo(0,true);
+}
 return;
 }
 if(!shownImg())return;
@@ -440,7 +474,7 @@ if(!shownImg())return;e.preventDefault();
 zoomAt(at(e),zs*Math.exp(-e.deltaY*.002));paint();
 },{passive:false});
 addEventListener('resize',()=>paint());
-$('thumb').onclick=()=>{$('gallery').classList.add('on');refresh()};
+$('thumb').onclick=async()=>{$('gallery').classList.add('on');await saving;refresh()};
 $('filter').onchange=$('sort').onchange=refresh;
 const closeAll=()=>{closeViewer();document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));refresh()};
 document.querySelectorAll('.close').forEach(b=>b.onclick=closeAll);

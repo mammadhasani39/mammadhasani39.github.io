@@ -76,14 +76,11 @@
     /* Liquid Glass */
     .button-link {
       border-radius: 24px;
-      background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.04) 45%, rgba(0,255,0,.12));
-      -webkit-backdrop-filter: blur(7px) saturate(180%);
-      backdrop-filter: blur(7px) saturate(180%);
+      background: linear-gradient(135deg, rgba(40,48,40,.92), rgba(12,16,12,.86) 45%, rgba(8,48,8,.9));
       border: 1px solid rgba(255,255,255,.22);
-      box-shadow: 0 8px 24px rgba(0,0,0,.55), 0 0 18px rgba(0,255,0,.2),
-        inset 1px 1px 1px rgba(255,255,255,.45), inset -1px -1px 1px rgba(255,255,255,.15),
-        inset 0 0 18px rgba(255,255,255,.06);
-      transition: transform .2s, background .3s, color .3s;
+      box-shadow: 0 4px 10px rgba(0,0,0,.5),
+        inset 1px 1px 1px rgba(255,255,255,.45), inset -1px -1px 1px rgba(255,255,255,.15);
+      transition: transform .15s;
     }
     .button-link::before {
       content: "";
@@ -97,9 +94,14 @@
       pointer-events: none;
     }
     .button-link:hover {
-      background: linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,.07) 45%, rgba(0,255,0,.2));
+      background: linear-gradient(135deg, rgba(56,66,56,.94), rgba(18,26,18,.9) 45%, rgba(10,70,10,.92));
     }
     .button-link:active { transform: scale(.97); }
+  
+    /* Stays still when the buttons fit; scrolls with a small gap when they do not */
+    body { box-sizing: border-box; height: 100vh; height: 100dvh; min-height: 0; padding-bottom: 0; overflow-y: auto; }
+    body::after { content: ""; flex: 0 0 30px; width: 100%; }
+    .button-link, h1 { flex-shrink: 0; }
   </style>
 </head>
 <body>
@@ -152,7 +154,7 @@
     }
 
     setupCanvas();
-    setInterval(draw, 35);
+    setInterval(() => { if (!document.hidden) draw(); }, 70);
     window.addEventListener("resize", setupCanvas);
   </script>
 

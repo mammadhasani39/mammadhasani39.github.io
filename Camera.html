@@ -59,9 +59,9 @@ main{flex:1;min-height:0;position:relative;display:grid;place-items:center}
 #list button{aspect-ratio:1;position:relative;overflow:hidden;background:var(--card)}
 #list img,#list video{width:100%;height:100%;object-fit:cover}
 #list span{position:absolute;bottom:4px;left:6px;color:#fff}
-#full{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;touch-action:pan-x pan-y}
-#full img,#full video{max-width:100%;max-height:100%}
-#full img.big{max-width:250%;max-height:250%}
+#full{flex:1;min-height:0;min-width:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;overflow:hidden;touch-action:none}
+#full img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+#full video{max-width:100%;max-height:100%;min-height:0}
 @media(orientation:landscape) and (max-height:600px){#app{display:grid;grid-template:auto 1fr/1fr 190px}main{grid-area:1/1/3/2}header{grid-area:1/2;padding:4px}#dock{grid-area:2/2;display:flex;flex-direction:column;justify-content:center;min-height:0}#modes{flex-direction:column;overflow:auto;min-height:0}}
 </style>
 </head>
@@ -352,7 +352,8 @@ index=(i+items.length)%items.length;
 const m=items[index];
 URL.revokeObjectURL(viewUrl);viewUrl=URL.createObjectURL(m.blob);
 const e=media(m,viewUrl,true);
-if(!isVideo(m))e.onclick=()=>e.classList.toggle('big');
+e.draggable=false;
+resetZoom();
 $('full').replaceChildren(e);
 $('meta').textContent=`${new Date(m.date).toLocaleString()}, ${(m.blob.size/1048576).toFixed(2)} MB`;
 $('viewer').classList.add('on');
@@ -375,9 +376,70 @@ try{await tx('readwrite',s=>s.delete(items[index].id));await refresh();view(Math
 $('back').onclick=closeViewer;
 $('prev').onclick=()=>view(index-1);
 $('next').onclick=()=>view(index+1);
-let sx=0;
-$('full').ontouchstart=e=>sx=e.touches[0].clientX;
-$('full').ontouchend=e=>{const d=e.changedTouches[0].clientX-sx;if(Math.abs(d)>60&&!$('full').firstChild?.classList.contains('big'))view(index+(d<0?1:-1))};
+const full=$('full'),fingers=new Map();
+let zs=1,zx=0,zy=0,origin,moved=false,multi=false,lastTap={t:0,x:0,y:0};
+const shownImg=()=>full.querySelector('img');
+// displayed photo size at 1x, and the maximum zoom
+function fit(){
+const i=shownImg(),W=full.clientWidth,H=full.clientHeight,nw=i.naturalWidth||W,nh=i.naturalHeight||H,k=Math.min(W/nw,H/nh);
+return {W,H,w:nw*k,h:nh*k,max:Math.min(12,Math.max(5,2/(k*devicePixelRatio)))};
+}
+function paint(smooth){
+const i=shownImg();if(!i)return;
+const f=fit();
+zs=Math.min(f.max,Math.max(1,zs));
+const mx=Math.max(0,(f.w*zs-f.W)/2),my=Math.max(0,(f.h*zs-f.H)/2);
+zx=Math.min(mx,Math.max(-mx,zx));zy=Math.min(my,Math.max(-my,zy));
+i.style.transition=smooth?'transform .22s ease-out':'none';
+i.style.transform=`translate3d(${zx}px,${zy}px,0) scale(${zs})`;
+}
+function resetZoom(){zs=1;zx=zy=0;fingers.clear()}
+// position relative to the centre of the viewer
+const at=e=>{const r=full.getBoundingClientRect();return{x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2}};
+// zoom while keeping the point under the fingers in place
+function zoomAt(p,n){
+n=Math.min(fit().max,Math.max(1,n));
+zx=p.x-(p.x-zx)*n/zs;zy=p.y-(p.y-zy)*n/zs;zs=n;
+}
+full.onpointerdown=e=>{
+if(!fingers.size){origin=at(e);moved=multi=false}else multi=true;
+fingers.set(e.pointerId,at(e));
+if(shownImg())full.setPointerCapture(e.pointerId);
+};
+full.onpointermove=e=>{
+if(!fingers.has(e.pointerId))return;
+const old=[...fingers.values()],prev=fingers.get(e.pointerId),p=at(e);
+fingers.set(e.pointerId,p);
+if(Math.hypot(p.x-origin.x,p.y-origin.y)>8)moved=true;
+if(!shownImg())return;
+if(fingers.size===1){zx+=p.x-prev.x;zy+=p.y-prev.y}
+else{
+const now=[...fingers.values()],mid=a=>({x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}),len=a=>Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1;
+const a=mid(old),b=mid(now);
+zoomAt(a,zs*len(now)/len(old));zx+=b.x-a.x;zy+=b.y-a.y;
+}
+paint();
+};
+full.onpointerup=full.onpointercancel=e=>{
+if(!fingers.delete(e.pointerId)||fingers.size)return;
+if(e.type==='pointercancel'||multi)return;
+const p=at(e),dx=p.x-origin.x,dy=p.y-origin.y;
+if(moved){
+if(zs<1.02&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy))view(index+(dx<0?1:-1));
+return;
+}
+if(!shownImg())return;
+if(Date.now()-lastTap.t<300&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<40){
+lastTap.t=0;
+if(zs>1.02)resetZoom();else zoomAt(p,3);
+paint(true);
+}else lastTap={t:Date.now(),x:p.x,y:p.y};
+};
+full.addEventListener('wheel',e=>{
+if(!shownImg())return;e.preventDefault();
+zoomAt(at(e),zs*Math.exp(-e.deltaY*.002));paint();
+},{passive:false});
+addEventListener('resize',()=>paint());
 $('thumb').onclick=()=>{$('gallery').classList.add('on');refresh()};
 $('filter').onchange=$('sort').onchange=refresh;
 const closeAll=()=>{closeViewer();document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));refresh()};

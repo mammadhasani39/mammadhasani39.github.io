@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#121212">
+  <meta name="theme-color" content="#000000">
 
   <title>Salary Calculator</title>
 
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Vazirmatn&display=swap');
+
     * {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
@@ -176,10 +178,66 @@
       border-top: 1px solid #333;
       margin: 15px 0;
     }
+
+    html { background: black; }
+    body { background: transparent; color: #e0e0e0; font-family: 'Vazirmatn', sans-serif; }
+    canvas#matrix { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; background: radial-gradient(circle at center, #0d0d0d, #000); }
+    h1 { color: #0f0; }
+    input, button, textarea { font-family: inherit; }
+
+    input, button, .box, .entry {
+      background: linear-gradient(135deg, rgba(40,48,40,.92), rgba(12,16,12,.86) 45%, rgba(8,48,8,.9));
+      border: 1px solid rgba(255,255,255,.22);
+      border-radius: 24px;
+      box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 1px 1px 1px rgba(255,255,255,.45), inset -1px -1px 1px rgba(255,255,255,.15);
+      color: #0f0;
+    }
+
+    button { font-weight: bold; transition: transform .15s; }
+    button:hover, .copy-btn:hover { background: linear-gradient(135deg, rgba(56,66,56,.94), rgba(18,26,18,.9) 45%, rgba(10,70,10,.92)); }
+    button:active:not(:disabled) { transform: scale(.97); }
+    input:focus, textarea:focus { outline: 2px solid #0f0; outline-offset: 2px; }
+    input::placeholder { color: #8fbf8f; }
+
+    html, body { background-color: transparent; }
+    html { background: black; }
+    body { font-family: 'Vazirmatn', sans-serif; }
+    .box { background: rgba(5,20,5,.72); }
+    .entry { color: #e0e0e0; }
+    .number { background: rgba(0,255,0,.2); border: 1px solid rgba(0,255,0,.5); color: #0f0; }
+    button.add-btn, .edit-btn { color: #0f0; }
+    button.calc-btn { background: linear-gradient(135deg, rgba(0,255,0,.45), rgba(0,110,0,.75)); color: #fff; }
+    .delete-btn, .delete-btn:hover { background: linear-gradient(135deg, rgba(120,20,20,.92), rgba(50,0,0,.9)); }
+    .action-btn { border-radius: 14px; }
+    #result strong { color: #0f0; }
   </style>
 </head>
 
 <body>
+  <canvas id="matrix"></canvas>
+  <script>
+  (() => {
+    const c = document.getElementById('matrix'), x = c.getContext('2d'), s = 14;
+    let drops;
+    function setup() {
+      c.width = innerWidth; c.height = innerHeight;
+      drops = Array.from({length: Math.ceil(c.width / s)}, () => Math.floor(Math.random() * (c.height / s)));
+    }
+    function draw() {
+      x.fillStyle = 'rgba(0,0,0,0.05)'; x.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = '#0f0'; x.font = s + 'px monospace';
+      drops.forEach((d, i) => {
+        x.fillText(Math.random() < .5 ? '0' : '1', i * s, d * s);
+        if (d * s > c.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i]++;
+      });
+    }
+    setup();
+    setInterval(() => { if (!document.hidden) draw(); }, 70);
+    addEventListener('resize', setup);
+  })();
+  </script>
+
 
   <div class="box">
 

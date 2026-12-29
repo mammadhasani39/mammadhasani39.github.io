@@ -5,6 +5,8 @@
 <title>Calculator</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
+    @import url('https://fonts.googleapis.com/css2?family=Vazirmatn&display=swap');
+
   :root { --bg:#000; --key:#232323; --ink:#ececec; --muted:#8a8a8a; --accent:#ee8113; color-scheme: dark; }
   * { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
   body { background:var(--bg); color:var(--ink); font-family:Vazirmatn,system-ui,Tahoma,sans-serif; user-select:none; touch-action:manipulation; }
@@ -17,9 +19,54 @@
   button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
   .fn, .op { color:var(--accent); }
   .eq { background:var(--accent); color:#fff; }
-</style>
+
+    html { background: black; }
+    body { background: transparent; color: #e0e0e0; font-family: 'Vazirmatn', sans-serif; }
+    canvas#matrix { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; background: radial-gradient(circle at center, #0d0d0d, #000); }
+    h1 { color: #0f0; }
+    input, button, textarea { font-family: inherit; }
+
+    button, .keys button {
+      background: linear-gradient(135deg, rgba(40,48,40,.92), rgba(12,16,12,.86) 45%, rgba(8,48,8,.9));
+      border: 1px solid rgba(255,255,255,.22);
+      border-radius: 24px;
+      box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 1px 1px 1px rgba(255,255,255,.45), inset -1px -1px 1px rgba(255,255,255,.15);
+      color: #0f0;
+    }
+
+    :root { --accent: #0f0; --muted: #7fbf7f; }
+    button { position: relative; border-radius: 50%; color: #e0e0e0; }
+    button::before { content: ""; position: absolute; left: 14%; right: 14%; top: 2px; height: 36%; border-radius: 50%; background: linear-gradient(rgba(255,255,255,.18), rgba(255,255,255,0)); pointer-events: none; }
+    .fn, .op { color: #0f0; }
+    .eq { background: linear-gradient(135deg, rgba(0,255,0,.55), rgba(0,120,0,.7)); color: #fff; }
+    #screen { color: #0f0; text-shadow: 0 0 10px rgba(0,255,0,.45); }
+  </style>
 </head>
 <body>
+  <canvas id="matrix"></canvas>
+  <script>
+  (() => {
+    const c = document.getElementById('matrix'), x = c.getContext('2d'), s = 14;
+    let drops;
+    function setup() {
+      c.width = innerWidth; c.height = innerHeight;
+      drops = Array.from({length: Math.ceil(c.width / s)}, () => Math.floor(Math.random() * (c.height / s)));
+    }
+    function draw() {
+      x.fillStyle = 'rgba(0,0,0,0.05)'; x.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = '#0f0'; x.font = s + 'px monospace';
+      drops.forEach((d, i) => {
+        x.fillText(Math.random() < .5 ? '0' : '1', i * s, d * s);
+        if (d * s > c.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i]++;
+      });
+    }
+    setup();
+    setInterval(() => { if (!document.hidden) draw(); }, 70);
+    addEventListener('resize', setup);
+  })();
+  </script>
+
 <main>
   <div id="history" aria-label="تاریخچه"></div>
   <div id="screen" aria-live="polite">0</div>

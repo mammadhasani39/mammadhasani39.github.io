@@ -19,9 +19,11 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 16px}
 #info{font-size:12px;opacity:.7;text-align:center}
 main{flex:1;min-height:0;position:relative;display:grid;place-items:center}
-#stage{position:relative;overflow:hidden;background:#111;touch-action:none}
+#stage{position:relative;overflow:hidden;background:#000;touch-action:none}
 #video,#blur,#grid,#flash{position:absolute;inset:0;width:100%;height:100%}
-#video{object-fit:cover}
+#video{object-fit:cover;opacity:0}
+#video.ready{opacity:1;transition:opacity .25s}
+#video::-webkit-media-controls,#video::-webkit-media-controls-start-playback-button,#video::-webkit-media-controls-overlay-play-button{display:none!important;-webkit-appearance:none}
 #blur{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);mask-image:radial-gradient(ellipse 50% 55%,transparent 60%,#000 100%);-webkit-mask-image:radial-gradient(ellipse 50% 55%,transparent 60%,#000 100%);pointer-events:none}
 #grid{background:linear-gradient(90deg,transparent 33.2%,#fff6 33.33%,transparent 33.6%,transparent 66.5%,#fff6 66.66%,transparent 66.9%),linear-gradient(transparent 33.2%,#fff6 33.33%,transparent 33.6%,transparent 66.5%,#fff6 66.66%,transparent 66.9%);pointer-events:none}
 #flash{background:#fff;opacity:0;pointer-events:none}
@@ -55,7 +57,7 @@ main{flex:1;min-height:0;position:relative;display:grid;place-items:center}
 .body label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #8883}
 #pro{position:absolute;top:0;left:0;right:0;max-height:45%;overflow:auto;background:#000b;color:#fff;padding:4px 14px}
 #pro label{display:grid;grid-template-columns:110px 1fr 52px;gap:6px;font-size:12px;padding:5px 0}
-#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:3px;align-content:start;padding:3px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:3px;grid-auto-rows:max-content;align-content:start;padding:3px}
 #list{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:contain}
 #list img,#list video{pointer-events:none;transition:transform .12s}
 #list button.sel img,#list button.sel video{transform:scale(.84);border-radius:10px}
@@ -63,7 +65,7 @@ main{flex:1;min-height:0;position:relative;display:grid;place-items:center}
 #list.selecting button.sel::after{content:"✓";background:var(--acc);color:#000;font:700 14px/18px system-ui;text-align:center}
 #selbar[hidden],#all[hidden]{display:none}
 #list button{aspect-ratio:1;position:relative;overflow:hidden;background:var(--card)}
-#list img,#list video{width:100%;height:100%;object-fit:cover}
+#list img,#list video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #list span{position:absolute;bottom:4px;left:6px;color:#fff}
 #full{flex:1;min-height:0;min-width:0;position:relative;overflow:hidden;touch-action:none}
 .slide{position:absolute;inset:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;will-change:transform}
@@ -82,7 +84,7 @@ main{flex:1;min-height:0;position:relative;display:grid;place-items:center}
 <button class="ic" id="ratio" aria-label="Aspect ratio"></button>
 </header>
 <main>
-<div id="stage"><video id="video" playsinline muted autoplay></video><div id="blur"></div><div id="grid"></div><div id="flash"></div></div>
+<div id="stage"><video id="video" playsinline muted autoplay disablepictureinpicture poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="></video><div id="blur"></div><div id="grid"></div><div id="flash"></div></div>
 <div id="pro" hidden></div>
 <div id="rec" hidden><b>●</b> <span id="time"></span></div>
 <div id="count"></div>
@@ -142,7 +144,7 @@ $('blur').hidden=mode!=='portrait';
 
 function stop(){
 stream?.getTracks().forEach(t=>{t.onended=null;t.stop()});
-stream=track=null;video.srcObject=null;
+stream=track=null;video.srcObject=null;video.classList.remove('ready');
 }
 
 async function start(){
@@ -177,6 +179,7 @@ const s=track?.getSettings();
 $('info').textContent=cfg.info&&s?`${video.videoWidth||s.width}×${video.videoHeight||s.height} ${s.frameRate?Math.round(s.frameRate)+' fps':''}`:'';
 }
 video.onresize=()=>{showInfo();layout()};
+video.onplaying=()=>video.classList.add('ready');
 
 function setupZoom(){
 hw=!!caps.zoom;

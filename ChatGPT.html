@@ -6,6 +6,8 @@
   <title>ChatGPT</title>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn&display=swap" rel="stylesheet" />
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Vazirmatn&display=swap');
+
     body {
       margin: 0;
       font-family: 'Vazirmatn', sans-serif;
@@ -157,9 +159,66 @@
       height: 24px;
       filter: invert(1);
     }
+
+    html { background: black; }
+    body { background: transparent; color: #e0e0e0; font-family: 'Vazirmatn', sans-serif; }
+    canvas#matrix { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; background: radial-gradient(circle at center, #0d0d0d, #000); }
+    h1 { color: #0f0; }
+    input, button, textarea { font-family: inherit; }
+
+    .container, .input-wrapper, .send-button, .bubble {
+      background: linear-gradient(135deg, rgba(40,48,40,.92), rgba(12,16,12,.86) 45%, rgba(8,48,8,.9));
+      border: 1px solid rgba(255,255,255,.22);
+      border-radius: 24px;
+      box-shadow: 0 4px 10px rgba(0,0,0,.5), inset 1px 1px 1px rgba(255,255,255,.45), inset -1px -1px 1px rgba(255,255,255,.15);
+      color: #0f0;
+    }
+
+    button { font-weight: bold; transition: transform .15s; }
+    button:hover, .copy-btn:hover { background: linear-gradient(135deg, rgba(56,66,56,.94), rgba(18,26,18,.9) 45%, rgba(10,70,10,.92)); }
+    button:active:not(:disabled) { transform: scale(.97); }
+    input:focus, textarea:focus { outline: 2px solid #0f0; outline-offset: 2px; }
+    input::placeholder { color: #8fbf8f; }
+
+    .container { background: rgba(5,20,5,.72); box-sizing: border-box; height: 85dvh; min-height: 0; }
+    .chat-area { min-height: 0; }
+    h1 { color: #0f0; }
+    .bubble { color: #e0e0e0; border-radius: 20px; }
+    .user-bubble { border-bottom-left-radius: 4px; border-color: rgba(0,255,0,.5); }
+    .bot-bubble { border-bottom-right-radius: 4px; border-right: 4px solid #0f0; }
+    .bot-bubble h3, .bot-bubble q { color: #b9fbc0; }
+    .input-area { background: transparent; border-top-color: rgba(0,255,0,.3); }
+    textarea { color: #e0e0e0; }
+    textarea:focus { outline: none; }
+    .input-wrapper:focus-within { border-color: #0f0; }
+    .send-button:hover { background: linear-gradient(135deg, rgba(56,66,56,.94), rgba(10,70,10,.92)); }
   </style>
 </head>
 <body>
+  <canvas id="matrix"></canvas>
+  <script>
+  (() => {
+    const c = document.getElementById('matrix'), x = c.getContext('2d'), s = 14;
+    let drops;
+    function setup() {
+      c.width = innerWidth; c.height = innerHeight;
+      drops = Array.from({length: Math.ceil(c.width / s)}, () => Math.floor(Math.random() * (c.height / s)));
+    }
+    function draw() {
+      x.fillStyle = 'rgba(0,0,0,0.05)'; x.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = '#0f0'; x.font = s + 'px monospace';
+      drops.forEach((d, i) => {
+        x.fillText(Math.random() < .5 ? '0' : '1', i * s, d * s);
+        if (d * s > c.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i]++;
+      });
+    }
+    setup();
+    setInterval(() => { if (!document.hidden) draw(); }, 70);
+    addEventListener('resize', setup);
+  })();
+  </script>
+
 
 <div class="container">
   <h1>چت جی پی تی</h1>

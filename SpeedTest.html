@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Speed Test</title>
+<title>تست سرعت</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{min-height:100vh;min-height:100dvh;background:#000;color:#d8ffe4;font-family:Vazirmatn,Tahoma,sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}
@@ -14,8 +14,9 @@ svg{width:100%;display:block}
 path{fill:none;stroke-width:14;stroke-linecap:round}
 .track{stroke:rgba(255,255,255,.1)}
 #arc{stroke:#00ff66;stroke-dasharray:100;stroke-dashoffset:100;opacity:0;transition:stroke-dashoffset .25s,opacity .25s;filter:drop-shadow(0 0 7px #00ff66)}
-.value{position:absolute;inset:34% 0 auto;font-family:ui-monospace,monospace}
-#now{font-size:3.4rem;font-weight:700;text-shadow:0 0 18px #00ff66}
+#needle{transform-origin:100px 94px;transform:rotate(-131.15deg);transition:transform .25s}
+.value{position:absolute;inset:66% 0 auto;font-family:ui-monospace,monospace}
+#now{font-size:2.6rem;font-weight:700;text-shadow:0 0 18px #00ff66}
 .value small{display:block;opacity:.65}
 #status{min-height:1.6em;margin:2px 0 18px;opacity:.8}
 .results{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
@@ -36,26 +37,44 @@ button:disabled{opacity:.5;cursor:default}
 <svg viewBox="0 0 200 165" aria-hidden="true">
 <path class="track" pathLength="100" d="M36 150A85 85 0 1 1 164 150"/>
 <path id="arc" pathLength="100" d="M36 150A85 85 0 1 1 164 150"/>
+<g id="ticks" fill="#d8ffe4" font-size="9" font-family="monospace" text-anchor="middle" dominant-baseline="central"></g>
+<g id="needle">
+<polygon points="96,94 100,40 104,94" fill="#d8ffe4" style="filter:drop-shadow(0 0 5px #00ff66)"/>
+<circle cx="100" cy="94" r="9" fill="#00ff66" stroke="#d8ffe4" stroke-width="3"/>
+</g>
 </svg>
-<div class="value"><div id="now">0</div><small>Mbps</small></div>
+<div class="value"><div id="now">0</div><small>MB/s</small></div>
 </div>
 <p id="status" aria-live="polite">آماده</p>
 <div class="results">
-<div class="box" id="downBox">دانلود<b id="down">—</b><small>Mbps</small></div>
-<div class="box" id="upBox">آپلود<b id="up">—</b><small>Mbps</small></div>
+<div class="box" id="downBox">دانلود<b id="down">—</b><small>MB/s</small></div>
+<div class="box" id="upBox">آپلود<b id="up">—</b><small>MB/s</small></div>
 </div>
 <button id="start">شروع تست</button>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const base="https://speed.cloudflare.com/";
-const format=v=>v>=100?v.toFixed(0):v.toFixed(1);
+const format=v=>v>=100?v.toFixed(0):v>=10?v.toFixed(1):v.toFixed(2);
+
+const marks=[0,1,2,3,4,5,10,20,50,100];
+marks.forEach((m,i)=>{
+  const a=(i/(marks.length-1)*262.3-131.15)*Math.PI/180;
+  const t=document.createElementNS("http://www.w3.org/2000/svg","text");
+  t.setAttribute("x",100+65*Math.sin(a));
+  t.setAttribute("y",94-65*Math.cos(a));
+  t.textContent=m;
+  $("ticks").appendChild(t);
+});
 
 function gauge(v){
-  const p=Math.min(Math.log10(1+v)/Math.log10(1001),1);
+  const c=Math.min(v,100);
+  const i=Math.max(marks.findIndex(m=>m>=c),1);
+  const p=(i-1+(c-marks[i-1])/(marks[i]-marks[i-1]))/(marks.length-1);
   $("now").textContent=v?format(v):"0";
   $("arc").style.strokeDashoffset=100-p*100;
   $("arc").style.opacity=v?1:0;
+  $("needle").style.transform="rotate("+(p*262.3-131.15)+"deg)";
 }
 
 async function download(signal,add){
@@ -96,7 +115,7 @@ async function measure(worker){
       const elapsed=performance.now()-start;
       if(!mark&&elapsed>2000&&total)mark={total,time:last};
       const from=mark&&last>mark.time?mark:{total:0,time:start};
-      if(last>from.time)speed=(total-from.total)*8/(last-from.time)/1000;
+      if(last>from.time)speed=(total-from.total)/(last-from.time)/1000;
       gauge(speed);
       if(elapsed>10000||failed===4){clearInterval(timer);resolve()}
     },200);

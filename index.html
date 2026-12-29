@@ -73,6 +73,34 @@
       color: #b9fbc0;
     }
 
+
+    /* Liquid Glass */
+    .button-link {
+      border-radius: 24px;
+      background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.04) 45%, rgba(0,255,0,.12));
+      -webkit-backdrop-filter: blur(7px) saturate(180%);
+      backdrop-filter: blur(7px) saturate(180%);
+      border: 1px solid rgba(255,255,255,.22);
+      box-shadow: 0 8px 24px rgba(0,0,0,.55), 0 0 18px rgba(0,255,0,.2),
+        inset 1px 1px 1px rgba(255,255,255,.45), inset -1px -1px 1px rgba(255,255,255,.15),
+        inset 0 0 18px rgba(255,255,255,.06);
+      transition: transform .2s, background .3s, color .3s;
+    }
+    .button-link::before {
+      content: "";
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      top: 1px;
+      height: 42%;
+      border-radius: 22px 22px 50% 50%;
+      background: linear-gradient(rgba(255,255,255,.16), rgba(255,255,255,0));
+      pointer-events: none;
+    }
+    .button-link:hover {
+      background: linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,.07) 45%, rgba(0,255,0,.2));
+    }
+    .button-link:active { transform: scale(.97); }
   </style>
 </head>
 <body>

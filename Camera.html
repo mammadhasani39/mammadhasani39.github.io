@@ -26,6 +26,10 @@ main{flex:1;min-height:0;position:relative;display:grid;place-items:center}
 #video::-webkit-media-controls,#video::-webkit-media-controls-start-playback-button,#video::-webkit-media-controls-overlay-play-button{display:none!important;-webkit-appearance:none}
 #blur{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);mask-image:radial-gradient(ellipse 50% 55%,transparent 60%,#000 100%);-webkit-mask-image:radial-gradient(ellipse 50% 55%,transparent 60%,#000 100%);pointer-events:none}
 #grid{background:linear-gradient(90deg,transparent 33.2%,#fff6 33.33%,transparent 33.6%,transparent 66.5%,#fff6 66.66%,transparent 66.9%),linear-gradient(transparent 33.2%,#fff6 33.33%,transparent 33.6%,transparent 66.5%,#fff6 66.66%,transparent 66.9%);pointer-events:none}
+#ring{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border:2px solid var(--acc);border-radius:50%;pointer-events:none;animation:r 1.2s forwards}
+@keyframes r{0%{transform:scale(1.4);opacity:0}20%{transform:scale(1);opacity:1}80%{opacity:1}100%{opacity:0}}
+#mf{font-weight:700}
+#fr{width:60%;accent-color:var(--acc)}
 #flash{background:#fff;opacity:0;pointer-events:none}
 #flash.go{animation:f .35s}
 @keyframes f{20%{opacity:.9}}
@@ -80,16 +84,17 @@ main{flex:1;min-height:0;position:relative;display:grid;place-items:center}
 <button class="ic" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
 <button class="ic" id="torch" aria-label="Flash" hidden><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
 <div id="info"></div>
+<button class="ic" id="mf" aria-label="Manual focus" hidden>MF</button>
 <button class="ic" id="timer" aria-label="Timer"></button>
 <button class="ic" id="ratio" aria-label="Aspect ratio"></button>
 </header>
 <main>
-<div id="stage"><video id="video" playsinline muted autoplay disablepictureinpicture poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="></video><div id="blur"></div><div id="grid"></div><div id="flash"></div></div>
+<div id="stage"><video id="video" playsinline muted autoplay disablepictureinpicture poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw=="></video><div id="blur"></div><div id="grid"></div><div id="flash"></div><div id="ring" hidden></div></div>
 <div id="pro" hidden></div>
 <div id="rec" hidden><b>●</b> <span id="time"></span></div>
 <div id="count"></div>
 <div id="msg" role="status" hidden></div>
-<div id="zoom"><input id="zr" type="range" step="0.1" aria-label="Zoom"><div id="zb"></div></div>
+<div id="zoom"><input id="fr" type="range" aria-label="Focus distance" hidden><input id="zr" type="range" step="0.1" aria-label="Zoom"><div id="zb"></div></div>
 </main>
 <div id="dock">
 <nav id="modes"></nav>
@@ -167,7 +172,7 @@ caps=track.getCapabilities?.()||{};
 track.onended=()=>{if(rec)rec.stop();say('Camera disconnected. Reconnect it to continue.',8000)};
 $('msg').hidden=true;
 $('torch').hidden=!caps.torch;
-setupZoom();buildPro();showInfo();layout();
+setupZoom();setupFocus();buildPro();showInfo();layout();
 }catch(e){
 if(my!==token)return;
 say({NotAllowedError:'Camera access was denied. Allow it in your browser settings, then reload.',NotFoundError:'No camera was found.',NotReadableError:'The camera is in use by another app. Close it and tap Switch camera.'}[e.name]||'The camera could not start. Try again.',1e7);
@@ -196,6 +201,42 @@ $('zr').value=zoom;
 layout();
 }
 $('zr').oninput=e=>setZoom(+e.target.value);
+
+const manualFocus=()=>!!(caps.focusMode?.includes('manual')&&caps.focusDistance);
+const tune=c=>track.applyConstraints({advanced:[c]});
+function setupFocus(){
+const f=$('fr');f.hidden=true;$('mf').classList.remove('on');$('mf').hidden=!manualFocus();
+if(!manualFocus())return;
+const c=caps.focusDistance;
+Object.assign(f,{min:c.min,max:c.max,step:c.step||.01});
+f.value=track.getSettings().focusDistance??c.min;
+}
+$('mf').onclick=()=>{
+if(!track)return;
+const on=$('fr').hidden;
+$('fr').hidden=!on;$('mf').classList.toggle('on',on);
+if(on)tune({focusMode:'manual',focusDistance:+$('fr').value}).catch(()=>say('Manual focus is not available.'));
+else if(caps.focusMode.includes('continuous'))tune({focusMode:'continuous'}).catch(()=>{});
+};
+$('fr').oninput=e=>tune({focusMode:'manual',focusDistance:+e.target.value}).catch(()=>say('Focus could not be changed.'));
+async function focusAt(e){
+if(!track)return;
+const b=stage.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top,ring=$('ring');
+ring.style.left=px+'px';ring.style.top=py+'px';ring.hidden=true;void ring.offsetWidth;ring.hidden=false;
+$('fr').hidden=true;$('mf').classList.remove('on');
+const vw=video.videoWidth||b.width,vh=video.videoHeight||b.height,k=Math.max(b.width/vw,b.height/vh)*soft;
+let x=.5+(px-b.width/2)/(vw*k);const y=.5+(py-b.height/2)/(vh*k);
+if(mirrored())x=1-x;
+const modes=caps.focusMode||[],point=track.getSupportedConstraints?.().pointsOfInterest||navigator.mediaDevices.getSupportedConstraints().pointsOfInterest?{pointsOfInterest:[{x,y}]}:{};
+try{
+if(modes.includes('single-shot'))await tune({...point,focusMode:'single-shot'});
+else if(modes.includes('continuous')){
+if(modes.includes('manual'))await tune({...point,focusMode:'manual'});
+await tune({...point,focusMode:'continuous'});
+}else if(point.pointsOfInterest)await tune(point);
+else say('This browser does not allow focus control.',1500);
+}catch{say('Focus is not available.',1500)}
+}
 
 function slider(name,min,max,step,value,change){
 const l=document.createElement('label'),n=document.createElement('span'),i=document.createElement('input'),o=document.createElement('output');
@@ -598,17 +639,12 @@ $('ratio').onclick=()=>{const a=['4:3','16:9','1:1'];cfg.ratio=a[(a.indexOf(cfg.
 $('timer').onclick=()=>{const a=[0,3,5,10];cfg.timer=a[(a.indexOf(cfg.timer)+1)%4];store();apply()};
 $('torch').onclick=()=>track.applyConstraints({advanced:[{torch:!torch}]}).then(()=>{torch=!torch;$('torch').classList.toggle('on',torch)},()=>say('Flash is not available.'));
 
-const points=new Map();let dist=0,tap=0;
+const points=new Map();let dist=0,tap=0,start0=null;
 stage.onpointerdown=e=>{
 points.set(e.pointerId,e);
-if(points.size>1){tap=0;return}
-if(Date.now()-tap<300){tap=0;return flip()}
-tap=Date.now();
-const b=stage.getBoundingClientRect();
-if(caps.pointsOfInterest||track?.getSupportedConstraints?.().pointsOfInterest){
-let x=(e.clientX-b.left)/b.width;if(mirrored())x=1-x;
-track.applyConstraints({advanced:[{pointsOfInterest:[{x,y:(e.clientY-b.top)/b.height}]}]}).then(()=>say('Focus point set',800),()=>{});
-}
+if(points.size>1){tap=0;start0=null;return}
+if(Date.now()-tap<300){tap=0;start0=null;return flip()}
+tap=Date.now();start0=e;
 };
 stage.onpointermove=e=>{
 if(!points.has(e.pointerId))return;points.set(e.pointerId,e);
@@ -616,7 +652,10 @@ if(points.size!==2)return;
 const [a,b]=[...points.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
 if(dist)setZoom(zoom*d/dist);dist=d;
 };
-stage.onpointerup=stage.onpointercancel=stage.onpointerleave=e=>{points.delete(e.pointerId);dist=0};
+stage.onpointerup=stage.onpointercancel=stage.onpointerleave=e=>{
+if(e.type==='pointerup'&&start0?.pointerId===e.pointerId&&Math.hypot(e.clientX-start0.clientX,e.clientY-start0.clientY)<10)focusAt(e);
+if(start0?.pointerId===e.pointerId)start0=null;
+points.delete(e.pointerId);dist=0};
 
 addEventListener('keydown',e=>{
 if(e.key==='Escape')return goBack();

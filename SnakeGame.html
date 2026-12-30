@@ -45,10 +45,10 @@
       background: #111;
       border: 6px solid #0f0;
       touch-action: none;
-      width: 90vmin;
-      height: 90vmin;
-      max-width: 360px;
-      max-height: 360px;
+      width: 84vmin;
+      height: 84vmin;
+      max-width: 336px;
+      max-height: 336px;
       display: block;
     }
 
@@ -166,7 +166,7 @@
               </select>
             </div>
 
-            <canvas id="game" width="300" height="300"></canvas>
+            <canvas id="game" width="242" height="242"></canvas>
 
             <div class="controls">
               <div></div>
@@ -200,7 +200,7 @@
     const gameOverModal = document.getElementById('gameOverModal');
     const finalScore = document.getElementById('finalScore');
     const gridSize = 15;
-    const tileCount = canvas.width / gridSize;
+    const tileCount = (canvas.width - 2) / gridSize;
     let snake, food, dx, dy, started, score, speed = 150;
     let canChangeDir = true;
 
@@ -261,11 +261,11 @@
 
       ctx.fillStyle = '#0f0';
       snake.forEach(seg => {
-        ctx.fillRect(seg.x * gridSize, seg.y * gridSize, gridSize - 2, gridSize - 2);
+        ctx.fillRect(seg.x * gridSize + 2, seg.y * gridSize + 2, gridSize - 2, gridSize - 2);
       });
 
       ctx.fillStyle = '#f00';
-      ctx.fillRect(food.x * gridSize, food.y * gridSize, gridSize - 2, gridSize - 2);
+      ctx.fillRect(food.x * gridSize + 2, food.y * gridSize + 2, gridSize - 2, gridSize - 2);
     }
 
     function placeFood() {

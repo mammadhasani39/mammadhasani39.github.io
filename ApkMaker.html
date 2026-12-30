@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>سازنده APK</title>
+<title>برنامه ساز</title>
 <style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#000;color:#0f6;font-family:Tahoma,sans-serif}
 canvas{position:fixed;inset:0;z-index:-1}
 main{width:min(86vw,360px);padding:24px;border:1px solid #0f64;border-radius:24px;background:#0f61;backdrop-filter:blur(8px);text-align:center}
-input,button,a{box-sizing:border-box;display:block;width:100%;margin-top:12px;padding:14px;border-radius:14px;border:1px solid #0f68;background:#0008;color:#0f6;font:inherit;text-align:center;text-decoration:none}
-button,a{background:#0f63;color:#fff}
+input,button{box-sizing:border-box;display:block;width:100%;margin-top:12px;padding:14px;border-radius:14px;border:1px solid #0f68;background:#0008;color:#0f6;font:inherit;text-align:center}
+button{background:#0f63;color:#fff}
 label{display:block;margin-top:12px;padding:14px;border-radius:14px;border:1px dashed #0f68;background:#0008}
 img{display:block;width:96px;height:96px;margin:8px auto 0;border-radius:22px}
 [hidden]{display:none}
@@ -18,12 +18,11 @@ img{display:block;width:96px;height:96px;margin:8px auto 0;border-radius:22px}
 <body>
 <canvas></canvas>
 <main>
-<h2>سازنده APK</h2>
+<h2>برنامه ساز</h2>
 <input id="u" dir="ltr" placeholder="https://example.com">
 <input id="n" maxlength="30" placeholder="اسم برنامه">
 <label><span id="t">انتخاب عکس برنامه</span><input id="f" type="file" accept="image/*" hidden><img id="p" hidden></label>
-<button id="b">ساخت APK</button>
-<a id="d" hidden>دانلود APK</a>
+<button id="b">دانلود</button>
 <p id="s"></p>
 </main>
 <script>
@@ -94,19 +93,23 @@ $("t").textContent="تغییر عکس"
 }catch(e){$("s").textContent="این عکس باز نشد"}
 }
 $("b").onclick=async()=>{
-$("d").hidden=true
+$("s").textContent=""
 let url=$("u").value.trim()
 if(!url){$("s").textContent="اول لینک رو وارد کن";return}
 if(!/^https?:\/\//i.test(url))url="https://"+url
+$("b").disabled=true
 try{
 url=new URL(url).href
 const name=$("n").value.trim()||new URL(url).hostname.slice(0,30)
 const apk=await build(url,name,await draw(pic,[...name][0].toUpperCase()))
-$("d").href=URL.createObjectURL(new Blob([apk],{type:"application/vnd.android.package-archive"}))
-$("d").download=name.replace(/[\\/:*?"<>|]/g,"_")+".apk"
-$("d").hidden=false
-$("s").textContent="آماده‌ست"
+const a=document.createElement("a")
+a.href=URL.createObjectURL(new Blob([apk],{type:"application/vnd.android.package-archive"}))
+a.download=name.replace(/[\\/:*?"<>|]/g,"_")+".apk"
+document.body.appendChild(a)
+a.click()
+a.remove()
 }catch(e){$("s").textContent="ساخته نشد، لینک رو بررسی کن"}
+$("b").disabled=false
 }
 const c=document.querySelector("canvas"),x=c.getContext("2d")
 let y=[]

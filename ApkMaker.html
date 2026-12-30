@@ -23,6 +23,7 @@ label input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0}
 <input id="u" dir="ltr" placeholder="https://example.com">
 <input id="n" maxlength="30" placeholder="اسم برنامه">
 <label><span id="t">انتخاب عکس برنامه</span><input id="f" type="file" accept="image/*"><img id="p" hidden></label>
+<label id="r">تغییر رنگ عکس<input id="k" type="color" value="#00ff66"></label>
 <button id="b">دانلود</button>
 <p id="s"></p>
 </main>
@@ -80,7 +81,7 @@ const k=document.createElement("canvas")
 k.width=k.height=192
 const g=k.getContext("2d")
 if(img){const q=Math.min(img.width,img.height);g.drawImage(img,(img.width-q)/2,(img.height-q)/2,q,q,0,0,192,192)}
-else{g.fillStyle="#000";g.fillRect(0,0,192,192);g.fillStyle="#0f6";g.font="bold 110px sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(letter,96,104)}
+else{g.fillStyle="#000";g.fillRect(0,0,192,192);g.fillStyle=$("k").value;g.font="bold 110px sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText(letter,96,104)}
 k.toBlob(async b=>done(new Uint8Array(await b.arrayBuffer())),"image/png")
 })
 $("f").onchange=async()=>{
@@ -91,8 +92,20 @@ pic=await createImageBitmap(file)
 $("p").src=URL.createObjectURL(new Blob([await draw(pic)],{type:"image/png"}))
 $("p").hidden=false
 $("t").textContent="تغییر عکس"
+$("r").hidden=true
 }catch(e){$("s").textContent="این عکس باز نشد"}
 }
+$("n").oninput=async()=>{
+if(pic)return
+const v=$("n").value.trim()
+if(!v){$("p").hidden=true;$("t").textContent="انتخاب عکس برنامه";return}
+const b=await draw(null,[...v][0].toUpperCase())
+if(pic||$("n").value.trim()!==v)return
+$("p").src=URL.createObjectURL(new Blob([b],{type:"image/png"}))
+$("p").hidden=false
+$("t").textContent="تغییر عکس"
+}
+$("k").oninput=$("n").oninput
 $("b").onclick=async()=>{
 $("s").textContent=""
 let url=$("u").value.trim()

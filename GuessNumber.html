@@ -169,8 +169,8 @@
         messageEl.textContent = `با ${attempts} حدس برنده شدی`;
         messageEl.style.color = "#4caf50";
         attemptsEl.textContent = "";
-        inputEl.disabled = true;
-        buttonEl.disabled = true;
+        inputEl.style.display = "none";
+        buttonEl.style.display = "none";
         restartBtn.style.display = "block";
         restartBtn.focus();
       } else if (guess < secretNumber) {
@@ -191,8 +191,8 @@
       attempts = 0;
       messageEl.textContent = "";
       attemptsEl.textContent = "";
-      inputEl.disabled = false;
-      buttonEl.disabled = false;
+      inputEl.style.display = "";
+      buttonEl.style.display = "";
       inputEl.value = "";
       inputEl.focus();
       restartBtn.style.display = "none";
